@@ -8,7 +8,6 @@
         <property name="connection.url">jdbc:h2:mem:dual_list_hibernate_test;DB_CLOSE_DELAY=-1;MODE=LEGACY</property>
         <property name="connection.username">sa</property>
         <property name="connection.password"></property>
-        <property name="dialect">org.hibernate.dialect.H2Dialect</property>
         <property name="show_sql">false</property>
         <property name="hbm2ddl.auto">create-drop</property>
 

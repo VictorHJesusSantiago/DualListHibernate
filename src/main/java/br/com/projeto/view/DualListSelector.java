@@ -144,7 +144,7 @@ public class DualListSelector<T> extends JPanel {
     private boolean checkAuth() {
         if (usuarioLogado == null) return true;
         JPasswordField pf = new JPasswordField();
-        int ok = JOptionPane.showConfirmDialog(this, pf, "Senha de Admin Necessária", JOptionPane.OK_CANCEL_OPTION);
+        int ok = JOptionPane.showConfirmDialog(this, pf, "Confirme sua senha", JOptionPane.OK_CANCEL_OPTION);
         return ok == JOptionPane.OK_OPTION && SecurityUtil.checkPassword(new String(pf.getPassword()), usuarioLogado.getSenhaHash());
     }
 

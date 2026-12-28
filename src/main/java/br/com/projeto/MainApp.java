@@ -1,7 +1,6 @@
 package br.com.projeto;
 
 import br.com.projeto.controller.MatriculaController;
-import br.com.projeto.dao.UsuarioDAO;
 import br.com.projeto.model.Aluno;
 import br.com.projeto.model.Disciplina;
 import br.com.projeto.model.Usuario;
@@ -245,7 +244,6 @@ public class MainApp extends JFrame {
         }
 
         try {
-            new UsuarioDAO().criarUsuarioAdminSeNaoExistir();
             DatabaseSeeder.run();
         } catch (Exception e) {
             LOGGER.log(Level.SEVERE, "Erro init", e);

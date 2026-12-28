@@ -5,15 +5,13 @@
 <hibernate-configuration>
     <session-factory>
         <property name="connection.driver_class">org.h2.Driver</property>
-        <property name="connection.url">jdbc:h2:file:./banco_de_dados;AUTO_SERVER=TRUE</property>
+        <property name="connection.url">jdbc:h2:file:./banco_de_dados</property>
         <property name="connection.username">sa</property>
         <property name="connection.password"></property>
 
         <property name="connection.pool_size">20</property>
 
-        <property name="dialect">org.hibernate.dialect.H2Dialect</property>
-
-        <property name="show_sql">true</property>
+        <property name="show_sql">false</property>
 
         <property name="hbm2ddl.auto">update</property>
 

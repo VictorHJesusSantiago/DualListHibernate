@@ -41,7 +41,7 @@
 ![DAOs](https://img.shields.io/badge/DAO%20Classes-3-ED8B00?style=flat-square)
 ![Views](https://img.shields.io/badge/Swing%20Views-3-4E9A06?style=flat-square)
 ![Generic](https://img.shields.io/badge/DualListSelector-Generic%20%3CT%3E-2563EB?style=flat-square)
-![Auth](https://img.shields.io/badge/Bulk%20Actions-Admin%20Gated-8B5CF6?style=flat-square)
+![Auth](https://img.shields.io/badge/Bulk%20Actions-Reauthentication-8B5CF6?style=flat-square)
 
 </div>
 
@@ -111,7 +111,7 @@
 
 Persistence runs through **Hibernate ORM 6** against an embedded **H2** database, with three JPA entities — `Usuario`, `Disciplina`, `Aluno` — connected by a one-to-many (user owns courses) and a many-to-many (course enrolls students) relationship. A lightweight DAO layer wraps Hibernate `Session` boilerplate, and a `MatriculaController` sits between the Swing views and the DAOs, keeping persistence concerns out of the UI code.
 
-Access is gated by a login screen backed by **BCrypt** password hashing, and destructive bulk operations (moving *all* students at once) require re-entering the logged-in admin's password before they proceed.
+Access is gated by a login screen backed by **BCrypt** password hashing. Destructive bulk operations (moving *all* students at once) require re-entering the current user's password before they proceed.
 
 ### 🎯 System Objectives
 
@@ -123,7 +123,7 @@ Access is gated by a login screen backed by **BCrypt** password hashing, and des
 | 🔐 **Authenticated access** | Require login before any enrollment screen is reachable |
 | 🛡️ **Bulk-action confirmation** | Require a password re-entry before moving an entire list at once |
 | 🗄️ **ORM-backed persistence** | Model the domain as JPA entities mapped by Hibernate onto H2 tables |
-| 🌱 **Deterministic startup data** | Seed an admin user and demo data automatically on first run |
+| 🌱 **Deterministic startup data** | Seed demo data automatically on first run; create a user through the registration screen |
 | 🎨 **Modern desktop look** | Render with FlatLaf's Mac Light theme instead of default Swing chrome |
 
 ---
@@ -140,7 +140,7 @@ Access is gated by a login screen backed by **BCrypt** password hashing, and des
 ```mermaid
 flowchart TB
     subgraph BOOT["🚀  BOOTSTRAP"]
-        MAIN["MainApp.main()\n─────────────\nFlatMacLightLaf.setup()\nUsuarioDAO seed admin\nDatabaseSeeder.run()"]
+        MAIN["MainApp.main()\n─────────────\nFlatMacLightLaf.setup()\nDatabaseSeeder.run()"]
     end
 
     subgraph UI["🖥️  SWING VIEWS"]
@@ -300,7 +300,7 @@ flowchart LR
 | 🔂 **Singleton** | `HibernateUtil` — one `SessionFactory` for the process lifetime | Avoids the cost of rebuilding Hibernate's metadata model per call |
 | 🧱 **Custom Cell Renderer** | `ModernStudentRenderer` inside `DualListSelector` | Decouples "how a student looks in a list" from the list widget itself |
 | 🚦 **Guard Confirmation** | `checkAuth()` before `moveAll()` | Bulk, high-blast-radius actions require an explicit re-authentication step |
-| 🌱 **Seed on Boot** | `UsuarioDAO.criarUsuarioAdminSeNaoExistir()` + `DatabaseSeeder.run()` | The app is runnable from a clean database with zero manual setup |
+| 🌱 **Seed on Boot** | `DatabaseSeeder.run()` | Demo data is seeded on first run; users create accounts through the registration screen |
 | 🎨 **Client-Property Styling** | `FlatClientProperties.STYLE` strings throughout the views | Per-component visual tweaks (arc, border, hover) without subclassing Swing components |
 
 ---
@@ -327,7 +327,7 @@ DualListHibernate/
     │   ├── 📂 dao/
     │   │   ├── 📄 AlunoDAO.java                   # Student persistence gateway
     │   │   ├── 📄 DisciplinaDAO.java               # Course persistence gateway
-    │   │   └── 📄 UsuarioDAO.java                  # User persistence gateway + admin seeding
+    │   │   └── 📄 UsuarioDAO.java                  # User persistence gateway
     │   │
     │   ├── 📂 model/
     │   │   ├── 📄 Aluno.java                       # @Entity — student
@@ -392,7 +392,7 @@ The centerpiece UI component, parameterized as `DualListSelector<T>` so the tran
 | `>` / `<` | Move the current selection one item at a time |
 | `>>` / `<<` | Move every item at once — gated by `checkAuth()` |
 | `ModernStudentRenderer` | Custom cell renderer drawing an initials avatar, name and "matrícula • email" subtitle |
-| `checkAuth()` | Prompts for the logged-in admin's password before a bulk move proceeds |
+| `checkAuth()` | Prompts for the logged-in user's password before a bulk move proceeds |
 
 `setSourceItems`/`setTargetItems` and `getSourceItems`/`getTargetItems` are the widget's public contract — `MainApp` reads and writes through these, never touching the Swing models directly.
 
@@ -433,7 +433,7 @@ Two static methods wrapping jBCrypt.
 
 ### ⚙️ HibernateUtil / DatabaseSeeder
 
-`HibernateUtil` builds and caches a single `SessionFactory` from `hibernate.cfg.xml`. `DatabaseSeeder.run()` and `UsuarioDAO.criarUsuarioAdminSeNaoExistir()` run at startup so the app is immediately usable against a fresh H2 file with no manual data entry.
+`HibernateUtil` builds and caches a single `SessionFactory` from `hibernate.cfg.xml`. `DatabaseSeeder.run()` seeds demo data at startup. Users register through the login screen; no default account or password is created.
 
 ---
 
@@ -451,7 +451,7 @@ Two static methods wrapping jBCrypt.
 | BR-01 | A student is "enrolled" in a course if and only if they appear in that course's target list at save time | `salvarMatriculas` overwrites `disciplina.alunos` wholesale |
 | BR-02 | The available list for a course excludes every already-enrolled student | `listarAlunosDisponiveis` filters by enrolled ID set |
 | BR-03 | Moving a single student requires only a selection, not authentication | `>` / `<` call `moveItems` directly |
-| BR-04 | Moving an entire list requires the logged-in admin's password | `>>` / `<<` call `checkAuth()` before `moveAll()` |
+| BR-04 | Moving an entire list requires the logged-in user's password | `>>` / `<<` call `checkAuth()` before `moveAll()` |
 | BR-05 | Enrollment changes are not persisted until "Salvar Alterações de Matrícula" is pressed | The dual-list state is purely client-side until the footer button fires |
 
 ### 👤 Student Rules
@@ -476,7 +476,7 @@ Two static methods wrapping jBCrypt.
 |---|------|-------------|
 | BR-12 | `login` must be unique | `@Column(unique = true)` on `Usuario.login` |
 | BR-13 | Passwords are never stored in plaintext | Only `senhaHash` is persisted, produced by `SecurityUtil.hashPassword` |
-| BR-14 | An admin account is guaranteed to exist on first run | `criarUsuarioAdminSeNaoExistir()` at startup |
+| BR-14 | A user registers through the login screen before signing in | Registration is available from `LoginView` |
 
 ---
 
@@ -501,7 +501,7 @@ Two static methods wrapping jBCrypt.
 | **RF-10** | The system shall allow editing an existing student's data | 🔴 High | ✅ Implemented |
 | **RF-11** | The system shall allow deleting a student after confirmation | 🔴 High | ✅ Implemented |
 | **RF-12** | The system shall remove a deleted student from all course rosters | 🔴 High | ✅ Implemented |
-| **RF-13** | The system shall seed an admin user automatically on first run | 🟡 Medium | ✅ Implemented |
+| **RF-13** | The system shall allow users to register before signing in | 🟡 Medium | ✅ Implemented |
 | **RF-14** | The system shall seed demo data automatically on first run | 🟢 Low | ✅ Implemented |
 | **RF-15** | The system shall warn when an action requires a selection that is missing | 🟡 Medium | ✅ Implemented |
 | **RF-16** | The system shall log out and return to the login screen | 🟡 Medium | ✅ Implemented |
@@ -523,8 +523,8 @@ Two static methods wrapping jBCrypt.
 | **RNF-04** | 🎨 Usability | UI follows a modern flat visual language | FlatLaf Mac Light + custom `STYLE` props |
 | **RNF-05** | 🧱 Maintainability | UI code never calls Hibernate directly | All access mediated by DAOs |
 | **RNF-06** | 🔁 Reusability | The transfer-list mechanic is not student-specific | `DualListSelector<T>` is generic |
-| **RNF-07** | 🌱 Zero-setup | The app boots against an empty database without manual steps | Auto-seed admin + demo data |
-| **RNF-08** | 🖥️ Portability | Runs on any JDK 23 host without an external database server | Embedded H2 |
+| **RNF-07** | 🌱 Zero-setup | The app boots against an empty database and seeds demo data; users register in the login screen | Demo data seeding |
+| **RNF-08** | 🖥️ Portability | Runs on any Java 25 host without an external database server | Embedded H2 |
 
 ---
 
@@ -689,7 +689,7 @@ flowchart TD
 | 🗄️ **Embedded, unencrypted H2 file** | Anyone with filesystem access can read the database directly | Enable H2 file encryption or move to a properly access-controlled server database |
 | 🔓 **No session/account lockout** | Unlimited login attempts against `LoginView` | Add attempt throttling or lockout after repeated failures |
 | 🧾 **No password complexity policy** | `hashPassword` accepts any string | Enforce minimum length/complexity before hashing |
-| 🪪 **Single shared admin credential model** | The seeded admin is the de facto root account | Introduce per-user roles/permissions if multi-tenant use is intended |
+| 🪪 **No role-based authorization** | Every registered user can manage the shared student catalog | Add explicit roles and per-user authorization if the app is used by multiple people |
 | 🧬 **Preview Java features enabled** | `--enable-preview` ties builds to a specific JDK feature set | Pin the exact JDK build used for compilation and distribution |
 
 ---
@@ -704,7 +704,7 @@ flowchart TD
 ### Prerequisites
 
 ```bash
-java -version     # JDK 23 required (preview features)
+java -version     # Java 25 required
 mvn -version       # Apache Maven
 ```
 
@@ -724,7 +724,7 @@ mvn exec:java -Dexec.mainClass="br.com.projeto.MainApp"
 java --enable-preview -cp target/classes:$(mvn dependency:build-classpath -q -Dmdep.outputFile=/dev/stdout) br.com.projeto.MainApp
 ```
 
-On first launch, the app auto-creates the admin user and seeds demo courses/students — no manual database setup is required.
+On first launch, the app seeds demo courses and students. Create an account through the registration screen before signing in; there is no default account or password.
 
 ---
 
@@ -742,7 +742,7 @@ On first launch, the app auto-creates the admin user and seeds demo courses/stud
 
 | # | Scenario | Expected result |
 |---|----------|-----------------|
-| 1 | Launch on an empty database | Admin user and demo data are seeded automatically |
+| 1 | Launch on an empty database | Demo data is seeded; register a user in the login screen |
 | 2 | Log in with valid credentials | `MainApp` opens with the courses owned by that user |
 | 3 | Log in with invalid credentials | Access denied, stays on `LoginView` |
 | 4 | Move one student with `>` | Student appears only in the enrolled list, not yet persisted |
@@ -789,7 +789,7 @@ On first launch, the app auto-creates the admin user and seeds demo courses/stud
 | ↩️ **No undo before save** | Once "Salvar" is pressed, the previous roster is gone | ⚠️ Open — snapshot the prior roster for a rollback option |
 | 🔓 **No account lockout** | Unlimited login attempts | ⚠️ Open — add throttling |
 | 🗄️ **Unencrypted H2 file** | Filesystem access equals data access | ⚠️ Open — enable H2 encryption for anything beyond local demo use |
-| 🧬 **Java 23 preview dependency** | Ties the build to a specific JDK feature set | ➕ Intentional for this demo's scope, but worth revisiting for longevity |
+| 🧬 **Java 25 baseline** | Requires a supported Java LTS runtime | Use a current Java 25 distribution |
 
 </details>
 
