@@ -41,13 +41,13 @@
 ![DAOs](https://img.shields.io/badge/Classes%20DAO-3-ED8B00?style=flat-square)
 ![Views](https://img.shields.io/badge/Views%20Swing-3-4E9A06?style=flat-square)
 ![Genérico](https://img.shields.io/badge/DualListSelector-Genérico%20%3CT%3E-2563EB?style=flat-square)
-![Auth](https://img.shields.io/badge/Ações%20em%20Massa-Protegidas%20por%20Admin-8B5CF6?style=flat-square)
+![Auth](https://img.shields.io/badge/Ações%20em%20Massa-Reautenticação-8B5CF6?style=flat-square)
 
 </div>
 
 ---
 
-## 📑 Sumário
+## 📑 Índice
 
 <details>
 <summary>▶️ <strong>Clique para expandir / recolher esta seção</strong></summary>
@@ -111,7 +111,7 @@
 
 A persistência roda através do **Hibernate ORM 6** contra um banco **H2** embarcado, com três entidades JPA — `Usuario`, `Disciplina`, `Aluno` — conectadas por um relacionamento um-para-muitos (o usuário é dono dos cursos) e muitos-para-muitos (o curso matricula alunos). Uma camada DAO leve envolve o boilerplate de `Session` do Hibernate, e um `MatriculaController` fica entre as views Swing e os DAOs, mantendo as preocupações de persistência fora do código de UI.
 
-O acesso é protegido por uma tela de login apoiada em hash de senha com **BCrypt**, e operações destrutivas em massa (mover *todos* os alunos de uma vez) exigem que a senha do admin logado seja reinserida antes de prosseguir.
+O acesso é protegido por uma tela de login apoiada em hash de senha com **BCrypt**. Operações destrutivas em massa (mover *todos* os alunos de uma vez) exigem a confirmação da senha do usuário conectado antes de prosseguir.
 
 ### 🎯 Objetivos do Sistema
 
@@ -123,7 +123,7 @@ O acesso é protegido por uma tela de login apoiada em hash de senha com **BCryp
 | 🔐 **Acesso autenticado** | Exigir login antes que qualquer tela de matrícula seja alcançável |
 | 🛡️ **Confirmação de ação em massa** | Exigir reentrada de senha antes de mover uma lista inteira de uma vez |
 | 🗄️ **Persistência apoiada em ORM** | Modelar o domínio como entidades JPA mapeadas pelo Hibernate em tabelas H2 |
-| 🌱 **Dados iniciais determinísticos** | Semear um usuário admin e dados de demonstração automaticamente na primeira execução |
+| 🌱 **Dados iniciais determinísticos** | Semear dados de demonstração na primeira execução; criar a conta pela tela de cadastro |
 | 🎨 **Visual desktop moderno** | Renderizar com o tema Mac Light do FlatLaf em vez do visual padrão do Swing |
 
 ---
@@ -140,7 +140,7 @@ O acesso é protegido por uma tela de login apoiada em hash de senha com **BCryp
 ```mermaid
 flowchart TB
     subgraph BOOT["🚀  BOOTSTRAP"]
-        MAIN["MainApp.main()\n─────────────\nFlatMacLightLaf.setup()\nUsuarioDAO semeia admin\nDatabaseSeeder.run()"]
+        MAIN["MainApp.main()\n─────────────\nFlatMacLightLaf.setup()\nDatabaseSeeder.run()"]
     end
 
     subgraph UI["🖥️  VIEWS SWING"]
@@ -300,7 +300,7 @@ flowchart LR
 | 🔂 **Singleton** | `HibernateUtil` — uma `SessionFactory` para todo o ciclo de vida do processo | Evita o custo de reconstruir o modelo de metadados do Hibernate a cada chamada |
 | 🧱 **Renderizador de Célula Customizado** | `ModernStudentRenderer` dentro de `DualListSelector` | Desacopla "como um aluno aparece em uma lista" do próprio widget de lista |
 | 🚦 **Confirmação de Guarda** | `checkAuth()` antes de `moveAll()` | Ações em massa de alto impacto exigem uma etapa explícita de reautenticação |
-| 🌱 **Semeadura na Inicialização** | `UsuarioDAO.criarUsuarioAdminSeNaoExistir()` + `DatabaseSeeder.run()` | A aplicação é executável a partir de um banco limpo, sem configuração manual |
+| 🌱 **Semeadura na Inicialização** | `DatabaseSeeder.run()` | Os dados de demonstração são semeados; usuários criam a conta pela tela de cadastro |
 | 🎨 **Estilização por Client-Property** | Strings `FlatClientProperties.STYLE` por toda a view | Ajustes visuais por componente (arco, borda, hover) sem criar subclasses de componentes Swing |
 
 ---
@@ -327,7 +327,7 @@ DualListHibernate/
     │   ├── 📂 dao/
     │   │   ├── 📄 AlunoDAO.java                   # Gateway de persistência do aluno
     │   │   ├── 📄 DisciplinaDAO.java               # Gateway de persistência do curso
-    │   │   └── 📄 UsuarioDAO.java                  # Gateway de persistência do usuário + semeadura de admin
+    │   │   └── 📄 UsuarioDAO.java                  # Gateway de persistência do usuário
     │   │
     │   ├── 📂 model/
     │   │   ├── 📄 Aluno.java                       # @Entity — aluno
@@ -392,7 +392,7 @@ O componente central de UI, parametrizado como `DualListSelector<T>` para que a 
 | `>` / `<` | Move a seleção atual um item por vez |
 | `>>` / `<<` | Move todos os itens de uma vez — protegido por `checkAuth()` |
 | `ModernStudentRenderer` | Renderizador de célula customizado que desenha um avatar de iniciais, nome e subtítulo "matrícula • email" |
-| `checkAuth()` | Solicita a senha do admin logado antes que uma movimentação em massa prossiga |
+| `checkAuth()` | Solicita a senha do usuário conectado antes que uma movimentação em massa prossiga |
 
 `setSourceItems`/`setTargetItems` e `getSourceItems`/`getTargetItems` são o contrato público do widget — `MainApp` lê e escreve através deles, nunca tocando diretamente nos modelos Swing.
 
@@ -433,7 +433,7 @@ Dois métodos estáticos que envolvem o jBCrypt.
 
 ### ⚙️ HibernateUtil / DatabaseSeeder
 
-`HibernateUtil` constrói e armazena em cache uma única `SessionFactory` a partir de `hibernate.cfg.xml`. `DatabaseSeeder.run()` e `UsuarioDAO.criarUsuarioAdminSeNaoExistir()` rodam na inicialização para que a aplicação esteja imediatamente utilizável em um arquivo H2 novo, sem entrada manual de dados.
+`HibernateUtil` constrói e armazena em cache uma única `SessionFactory` a partir de `hibernate.cfg.xml`. `DatabaseSeeder.run()` semeia dados de demonstração na inicialização. Os usuários se cadastram pela tela de login; nenhuma conta ou senha padrão é criada.
 
 ---
 
@@ -451,7 +451,7 @@ Dois métodos estáticos que envolvem o jBCrypt.
 | RN-01 | Um aluno está "matriculado" em um curso se e somente se aparecer na lista de destino daquele curso no momento de salvar | `salvarMatriculas` sobrescreve `disciplina.alunos` por completo |
 | RN-02 | A lista de disponíveis de um curso exclui todo aluno já matriculado | `listarAlunosDisponiveis` filtra pelo conjunto de IDs matriculados |
 | RN-03 | Mover um único aluno exige apenas uma seleção, não autenticação | `>` / `<` chamam `moveItems` diretamente |
-| RN-04 | Mover uma lista inteira exige a senha do admin logado | `>>` / `<<` chamam `checkAuth()` antes de `moveAll()` |
+| RN-04 | Mover uma lista inteira exige a senha do usuário conectado | `>>` / `<<` chamam `checkAuth()` antes de `moveAll()` |
 | RN-05 | Mudanças de matrícula não são persistidas até que "Salvar Alterações de Matrícula" seja pressionado | O estado da lista dupla é puramente do lado do cliente até o botão do rodapé disparar |
 
 ### 👤 Regras de Aluno
@@ -476,7 +476,7 @@ Dois métodos estáticos que envolvem o jBCrypt.
 |---|-------|-----------|
 | RN-12 | `login` deve ser único | `@Column(unique = true)` em `Usuario.login` |
 | RN-13 | Senhas nunca são armazenadas em texto puro | Apenas `senhaHash` é persistido, produzido por `SecurityUtil.hashPassword` |
-| RN-14 | Uma conta de admin tem garantia de existir na primeira execução | `criarUsuarioAdminSeNaoExistir()` na inicialização |
+| RN-14 | O usuário deve se cadastrar pela tela de login antes de entrar | Cadastro disponível em `LoginView` |
 
 ---
 
@@ -501,7 +501,7 @@ Dois métodos estáticos que envolvem o jBCrypt.
 | **RF-10** | O sistema deve permitir editar os dados de um aluno existente | 🔴 Alta | ✅ Implementado |
 | **RF-11** | O sistema deve permitir excluir um aluno após confirmação | 🔴 Alta | ✅ Implementado |
 | **RF-12** | O sistema deve remover um aluno excluído de todos os corpos discentes | 🔴 Alta | ✅ Implementado |
-| **RF-13** | O sistema deve semear um usuário admin automaticamente na primeira execução | 🟡 Média | ✅ Implementado |
+| **RF-13** | O sistema deve permitir o cadastro de usuários antes do login | 🟡 Média | ✅ Implementado |
 | **RF-14** | O sistema deve semear dados de demonstração automaticamente na primeira execução | 🟢 Baixa | ✅ Implementado |
 | **RF-15** | O sistema deve avisar quando uma ação exigir uma seleção ausente | 🟡 Média | ✅ Implementado |
 | **RF-16** | O sistema deve fazer logout e retornar à tela de login | 🟡 Média | ✅ Implementado |
@@ -523,8 +523,8 @@ Dois métodos estáticos que envolvem o jBCrypt.
 | **RNF-04** | 🎨 Usabilidade | A UI segue uma linguagem visual flat moderna | FlatLaf Mac Light + props `STYLE` customizadas |
 | **RNF-05** | 🧱 Manutenibilidade | O código de UI nunca chama o Hibernate diretamente | Todo acesso mediado por DAOs |
 | **RNF-06** | 🔁 Reusabilidade | A mecânica de lista de transferência não é específica de aluno | `DualListSelector<T>` é genérico |
-| **RNF-07** | 🌱 Configuração zero | A aplicação inicia contra um banco vazio sem passos manuais | Semeadura automática de admin + dados de demo |
-| **RNF-08** | 🖥️ Portabilidade | Roda em qualquer host com JDK 23, sem servidor de banco externo | H2 embarcado |
+| **RNF-07** | 🌱 Configuração zero | A aplicação inicia em banco vazio e semeia dados de demonstração; o usuário se cadastra pela tela de login | Semeadura de dados de demonstração |
+| **RNF-08** | 🖥️ Portabilidade | Roda em qualquer host com Java 25, sem servidor de banco externo | H2 embarcado |
 
 ---
 
@@ -689,7 +689,7 @@ flowchart TD
 | 🗄️ **Arquivo H2 embarcado e não criptografado** | Qualquer um com acesso ao sistema de arquivos pode ler o banco diretamente | Habilitar criptografia de arquivo do H2 ou migrar para um banco servidor com controle de acesso adequado |
 | 🔓 **Sem bloqueio de sessão/conta** | Tentativas de login ilimitadas contra `LoginView` | Adicionar limitação de tentativas ou bloqueio após falhas repetidas |
 | 🧾 **Sem política de complexidade de senha** | `hashPassword` aceita qualquer string | Impor comprimento/complexidade mínimos antes de gerar o hash |
-| 🪪 **Modelo de credencial única de admin compartilhada** | O admin semeado é, de fato, a conta raiz | Introduzir papéis/permissões por usuário se o uso multi-tenant for pretendido |
+| 🪪 **Sem autorização por papéis** | Todo usuário cadastrado pode gerenciar o catálogo compartilhado de alunos | Criar papéis e autorização por usuário se o uso envolver várias pessoas |
 | 🧬 **Recursos preview do Java habilitados** | `--enable-preview` prende os builds a um conjunto específico de recursos do JDK | Fixar a build exata do JDK usada para compilação e distribuição |
 
 ---
@@ -704,7 +704,7 @@ flowchart TD
 ### Pré-requisitos
 
 ```bash
-java -version     # JDK 23 exigido (recursos preview)
+java -version     # Java 25 exigido
 mvn -version       # Apache Maven
 ```
 
@@ -724,7 +724,7 @@ mvn exec:java -Dexec.mainClass="br.com.projeto.MainApp"
 java --enable-preview -cp target/classes:$(mvn dependency:build-classpath -q -Dmdep.outputFile=/dev/stdout) br.com.projeto.MainApp
 ```
 
-Na primeira execução, a aplicação cria automaticamente o usuário admin e semeia cursos/alunos de demonstração — nenhuma configuração manual de banco é necessária.
+Na primeira execução, a aplicação semeia cursos e alunos de demonstração. Cadastre uma conta pela tela de login antes de entrar; nenhuma conta ou senha padrão é criada.
 
 ---
 
@@ -742,7 +742,7 @@ Na primeira execução, a aplicação cria automaticamente o usuário admin e se
 
 | # | Cenário | Resultado esperado |
 |---|---------|---------------------|
-| 1 | Lançar em um banco vazio | Usuário admin e dados de demonstração são semeados automaticamente |
+| 1 | Lançar em um banco vazio | Dados de demonstração são semeados; cadastre um usuário na tela de login |
 | 2 | Logar com credenciais válidas | `MainApp` abre com os cursos pertencentes àquele usuário |
 | 3 | Logar com credenciais inválidas | Acesso negado, permanece em `LoginView` |
 | 4 | Mover um aluno com `>` | O aluno aparece apenas na lista de matriculados, ainda não persistido |
@@ -789,7 +789,7 @@ Na primeira execução, a aplicação cria automaticamente o usuário admin e se
 | ↩️ **Sem desfazer antes de salvar** | Uma vez pressionado "Salvar", o corpo discente anterior se perde | ⚠️ Aberto — capturar um snapshot do corpo discente anterior para uma opção de rollback |
 | 🔓 **Sem bloqueio de conta** | Tentativas de login ilimitadas | ⚠️ Aberto — adicionar limitação |
 | 🗄️ **Arquivo H2 não criptografado** | Acesso ao sistema de arquivos equivale a acesso aos dados | ⚠️ Aberto — habilitar criptografia do H2 para qualquer uso além de demonstração local |
-| 🧬 **Dependência de recursos preview do Java 23** | Prende a build a um conjunto específico de recursos do JDK | ➕ Intencional para o escopo desta demonstração, mas vale revisitar para longevidade |
+| 🧬 **Base Java 25** | Exige um runtime Java LTS com suporte ativo | Use uma distribuição atual do Java 25 |
 
 </details>
 
